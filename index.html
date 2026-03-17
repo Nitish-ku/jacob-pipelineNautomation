@@ -1,0 +1,895 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ERS -- Pipeline & Workflows Demo</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #f5f5f5;
+        min-height: 100vh;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 16px;
+      }
+
+      .demo {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 960px;
+        border: 0.5px solid #e0e0e0;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #fff;
+        box-shadow: 0 2px 16px rgba(0, 0, 0, 0.08);
+      }
+
+      .top-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 16px;
+        border-bottom: 0.5px solid #e0e0e0;
+        background: #fafafa;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .top-bar-title {
+        font-size: 13px;
+        font-weight: 500;
+        color: #111;
+      }
+      .top-bar-sub {
+        font-size: 11px;
+        color: #aaa;
+        margin-top: 1px;
+      }
+      .ers-badge {
+        font-size: 10px;
+        padding: 2px 8px;
+        border-radius: 20px;
+        background: #fee2e2;
+        color: #b91c1c;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+
+      .stats-row {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        padding: 12px 16px;
+        border-bottom: 0.5px solid #e0e0e0;
+        background: #fafafa;
+      }
+      .stat {
+        background: #fff;
+        border-radius: 8px;
+        padding: 8px 10px;
+        border: 0.5px solid #e0e0e0;
+      }
+      .stat-label {
+        font-size: 10px;
+        color: #888;
+        margin-bottom: 3px;
+      }
+      .stat-value {
+        font-size: 18px;
+        font-weight: 500;
+        color: #111;
+      }
+      .stat-value.red {
+        color: #dc2626;
+      }
+      .stat-value.green {
+        color: #16a34a;
+      }
+
+      .view-tabs {
+        display: flex;
+        border-bottom: 0.5px solid #e0e0e0;
+        background: #fafafa;
+      }
+      .view-tab {
+        padding: 8px 16px;
+        font-size: 12px;
+        font-weight: 500;
+        color: #888;
+        cursor: pointer;
+        border-bottom: 2px solid transparent;
+        background: transparent;
+        border-top: none;
+        border-left: none;
+        border-right: none;
+        white-space: nowrap;
+      }
+      .view-tab.active {
+        color: #dc2626;
+        border-bottom-color: #dc2626;
+        background: #fff;
+      }
+
+      .view {
+        display: none;
+      }
+      .view.active {
+        display: block;
+      }
+
+      .pipeline-scroll {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 16px;
+      }
+      .pipeline-scroll::-webkit-scrollbar {
+        height: 4px;
+      }
+      .pipeline-scroll::-webkit-scrollbar-track {
+        background: #f4f4f4;
+      }
+      .pipeline-scroll::-webkit-scrollbar-thumb {
+        background: #ddd;
+        border-radius: 2px;
+      }
+      .pipeline {
+        display: flex;
+        gap: 10px;
+        min-width: max-content;
+      }
+
+      .stage {
+        width: 170px;
+        flex-shrink: 0;
+      }
+      .stage-header {
+        padding: 7px 9px;
+        border-radius: 8px 8px 0 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 7px;
+      }
+      .stage-name {
+        font-size: 11px;
+        font-weight: 500;
+      }
+      .stage-count {
+        font-size: 10px;
+        padding: 1px 5px;
+        border-radius: 10px;
+        font-weight: 500;
+      }
+
+      .stage-new .stage-header {
+        background: #f1efe8;
+      }
+      .stage-new .stage-name {
+        color: #444441;
+      }
+      .stage-new .stage-count {
+        background: #d3d1c7;
+        color: #444441;
+      }
+      .stage-qualified .stage-header {
+        background: #e6f1fb;
+      }
+      .stage-qualified .stage-name {
+        color: #0c447c;
+      }
+      .stage-qualified .stage-count {
+        background: #b5d4f4;
+        color: #0c447c;
+      }
+      .stage-emergency .stage-header {
+        background: #fee2e2;
+      }
+      .stage-emergency .stage-name {
+        color: #b91c1c;
+      }
+      .stage-emergency .stage-count {
+        background: #f7c1c1;
+        color: #b91c1c;
+      }
+      .stage-inspection .stage-header {
+        background: #eaf3de;
+      }
+      .stage-inspection .stage-name {
+        color: #27500a;
+      }
+      .stage-inspection .stage-count {
+        background: #c0dd97;
+        color: #27500a;
+      }
+      .stage-insurance .stage-header {
+        background: #faeeda;
+      }
+      .stage-insurance .stage-name {
+        color: #633806;
+      }
+      .stage-insurance .stage-count {
+        background: #fac775;
+        color: #633806;
+      }
+      .stage-estimate .stage-header {
+        background: #ede9fe;
+      }
+      .stage-estimate .stage-name {
+        color: #3c3489;
+      }
+      .stage-estimate .stage-count {
+        background: #cecbf6;
+        color: #3c3489;
+      }
+      .stage-won .stage-header {
+        background: #d1fae5;
+      }
+      .stage-won .stage-name {
+        color: #065f46;
+      }
+      .stage-won .stage-count {
+        background: #9fe1cb;
+        color: #065f46;
+      }
+      .stage-lost .stage-header {
+        background: #f1efe8;
+      }
+      .stage-lost .stage-name {
+        color: #888780;
+      }
+      .stage-lost .stage-count {
+        background: #d3d1c7;
+        color: #888780;
+      }
+
+      .lead-card {
+        background: #fff;
+        border: 0.5px solid #e0e0e0;
+        border-radius: 8px;
+        padding: 9px;
+        margin-bottom: 7px;
+        cursor: pointer;
+        transition: border-color 0.15s;
+      }
+      .lead-card:hover {
+        border-color: #bbb;
+      }
+      .lead-card.selected {
+        border: 1.5px solid #dc2626;
+      }
+      .lead-name {
+        font-size: 12px;
+        font-weight: 500;
+        color: #111;
+        margin-bottom: 3px;
+      }
+      .lead-detail {
+        font-size: 11px;
+        color: #888;
+        margin-bottom: 2px;
+        line-height: 1.4;
+      }
+      .lead-tag {
+        display: inline-block;
+        font-size: 10px;
+        padding: 1px 6px;
+        border-radius: 10px;
+        margin-top: 4px;
+        font-weight: 500;
+      }
+      .tag-emergency {
+        background: #fee2e2;
+        color: #b91c1c;
+      }
+      .tag-inspection {
+        background: #eaf3de;
+        color: #27500a;
+      }
+      .tag-insurance {
+        background: #faeeda;
+        color: #633806;
+      }
+      .tag-ai {
+        background: #e6f1fb;
+        color: #0c447c;
+      }
+      .tag-won {
+        background: #d1fae5;
+        color: #065f46;
+      }
+
+      .lead-detail-panel {
+        padding: 14px 16px;
+        border-top: 0.5px solid #e0e0e0;
+        background: #fafafa;
+        display: none;
+      }
+      .lead-detail-panel.visible {
+        display: block;
+      }
+      .detail-title {
+        font-size: 13px;
+        font-weight: 500;
+        color: #111;
+        margin-bottom: 10px;
+      }
+      .detail-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .detail-item label {
+        font-size: 10px;
+        color: #aaa;
+        display: block;
+        margin-bottom: 2px;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+      .detail-item span {
+        font-size: 12px;
+        color: #111;
+        font-weight: 500;
+      }
+
+      .wf-view {
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .wf-card {
+        background: #fff;
+        border: 0.5px solid #e0e0e0;
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+      .wf-title {
+        font-size: 13px;
+        font-weight: 500;
+        color: #111;
+        margin-bottom: 3px;
+      }
+      .wf-sub {
+        font-size: 11px;
+        color: #888;
+        margin-bottom: 12px;
+        line-height: 1.5;
+      }
+      .wf-steps {
+        display: flex;
+        flex-direction: column;
+      }
+      .wf-step {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 8px 0;
+        border-top: 0.5px solid #e0e0e0;
+      }
+      .wf-step:first-child {
+        border-top: none;
+      }
+      .step-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 600;
+        flex-shrink: 0;
+        margin-top: 1px;
+      }
+      .icon-trigger {
+        background: #fee2e2;
+        color: #b91c1c;
+      }
+      .icon-email {
+        background: #e6f1fb;
+        color: #0c447c;
+      }
+      .icon-pipeline {
+        background: #eaf3de;
+        color: #27500a;
+      }
+      .icon-tag {
+        background: #ede9fe;
+        color: #3c3489;
+      }
+      .icon-calendar {
+        background: #faeeda;
+        color: #633806;
+      }
+      .step-name {
+        font-size: 12px;
+        font-weight: 500;
+        color: #111;
+      }
+      .step-desc {
+        font-size: 11px;
+        color: #888;
+        margin-top: 2px;
+        line-height: 1.4;
+      }
+
+      .scroll-hint {
+        text-align: center;
+        font-size: 11px;
+        color: #bbb;
+        padding: 6px 0 2px;
+        display: none;
+      }
+
+      @media (max-width: 599px) {
+        body {
+          padding: 10px;
+        }
+        .stats-row {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .stat-value {
+          font-size: 20px;
+        }
+        .scroll-hint {
+          display: block;
+        }
+        .detail-grid {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="demo">
+      <div class="top-bar">
+        <div>
+          <div class="top-bar-title">Emergency Roofing Solutions</div>
+          <div class="top-bar-sub">Lead pipeline powered by Jacob AI</div>
+        </div>
+        <span class="ers-badge">Jacob AI active</span>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat">
+          <div class="stat-label">Total leads</div>
+          <div class="stat-value">9</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Emergencies</div>
+          <div class="stat-value red">2</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Inspections booked</div>
+          <div class="stat-value">3</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Closed won</div>
+          <div class="stat-value green">2</div>
+        </div>
+      </div>
+
+      <div class="view-tabs">
+        <button class="view-tab active" onclick="switchView('pipeline', this)">
+          Pipeline
+        </button>
+        <button class="view-tab" onclick="switchView('workflows', this)">
+          Workflows
+        </button>
+      </div>
+
+      <div class="view active" id="view-pipeline">
+        <div class="scroll-hint">Swipe left to see all stages</div>
+        <div class="pipeline-scroll">
+          <div class="pipeline">
+            <div class="stage stage-new">
+              <div class="stage-header">
+                <span class="stage-name">New lead</span
+                ><span class="stage-count">2</span>
+              </div>
+              <div
+                class="lead-card"
+                onclick="
+                  selectLead(
+                    this,
+                    'Mike Torres',
+                    '(404) 882-1193',
+                    '231 Oak St, Marietta GA',
+                    'Storm damage',
+                    'No',
+                    'Not yet',
+                    'Jacob AI -- SMS',
+                  )
+                "
+              >
+                <div class="lead-name">Mike Torres</div>
+                <div class="lead-detail">Marietta, GA</div>
+                <div class="lead-detail">Storm damage inquiry</div>
+                <span class="lead-tag tag-ai">Jacob AI</span>
+              </div>
+              <div
+                class="lead-card"
+                onclick="
+                  selectLead(
+                    this,
+                    'Sandra Okafor',
+                    '(615) 441-2290',
+                    '88 Birch Lane, Nashville TN',
+                    'Roof replacement',
+                    'No',
+                    'No',
+                    'Jacob AI -- SMS',
+                  )
+                "
+              >
+                <div class="lead-name">Sandra Okafor</div>
+                <div class="lead-detail">Nashville, TN</div>
+                <div class="lead-detail">Roof replacement quote</div>
+                <span class="lead-tag tag-ai">Jacob AI</span>
+              </div>
+            </div>
+
+            <div class="stage stage-qualified">
+              <div class="stage-header">
+                <span class="stage-name">Jacob qualified</span
+                ><span class="stage-count">2</span>
+              </div>
+              <div
+                class="lead-card"
+                onclick="
+                  selectLead(
+                    this,
+                    'Ray Cunningham',
+                    '(404) 774-9021',
+                    '445 Peach Blvd, Alpharetta GA',
+                    'Active leak',
+                    'Yes',
+                    'Not yet',
+                    'Jacob AI -- SMS',
+                  )
+                "
+              >
+                <div class="lead-name">Ray Cunningham</div>
+                <div class="lead-detail">Alpharetta, GA</div>
+                <div class="lead-detail">Active leak -- handover done</div>
+                <span class="lead-tag tag-emergency">Emergency</span>
+              </div>
+              <div
+                class="lead-card"
+                onclick="
+                  selectLead(
+                    this,
+                    'Tanya Bell',
+                    '(770) 338-4412',
+                    '12 Roswell Rd, Atlanta GA',
+                    'Hail damage',
+                    'No',
+                    'Not yet',
+                    'Jacob AI -- SMS',
+                  )
+                "
+              >
+                <div class="lead-name">Tanya Bell</div>
+                <div class="lead-detail">Atlanta, GA</div>
+                <div class="lead-detail">Hail damage -- insurance help</div>
+                <span class="lead-tag tag-insurance">Insurance</span>
+              </div>
+            </div>
+
+            <div class="stage stage-emergency">
+              <div class="stage-header">
+                <span class="stage-name">Emergency dispatched</span
+                ><span class="stage-count">1</span>
+              </div>
+              <div
+                class="lead-card"
+                onclick="
+                  selectLead(
+                    this,
+                    'James Whitfield',
+                    '(404) 512-8834',
+                    '78 Cedar Ave, Roswell GA',
+                    'Tree on roof -- active leak',
+                    'Yes',
+                    'No',
+                    'Jacob AI -- SMS',
+                  )
+                "
+              >
+                <div class="lead-name">James Whitfield</div>
+                <div class="lead-detail">Roswell, GA</div>
+                <div class="lead-detail">Tree on roof -- crew sent</div>
+                <span class="lead-tag tag-emergency">Crew dispatched</span>
+              </div>
+            </div>
+
+            <div class="stage stage-inspection">
+              <div class="stage-header">
+                <span class="stage-name">Inspection scheduled</span
+                ><span class="stage-count">2</span>
+              </div>
+              <div
+                class="lead-card"
+                onclick="
+                  selectLead(
+                    this,
+                    'Diana Reyes',
+                    '(770) 229-0034',
+                    '303 Magnolia Dr, Smyrna GA',
+                    'Missing shingles',
+                    'No',
+                    'No',
+                    'Jacob AI -- Calendar',
+                  )
+                "
+              >
+                <div class="lead-name">Diana Reyes</div>
+                <div class="lead-detail">Smyrna, GA</div>
+                <div class="lead-detail">Booked via Jacob calendar</div>
+                <span class="lead-tag tag-inspection">Self-booked</span>
+              </div>
+              <div
+                class="lead-card"
+                onclick="
+                  selectLead(
+                    this,
+                    'Carlos Mendez',
+                    '(615) 887-2201',
+                    '19 Elm St, Brentwood TN',
+                    'Age -- possible replacement',
+                    'No',
+                    'No',
+                    'Jacob AI -- SMS',
+                  )
+                "
+              >
+                <div class="lead-name">Carlos Mendez</div>
+                <div class="lead-detail">Brentwood, TN</div>
+                <div class="lead-detail">Inspection Thu 10am</div>
+                <span class="lead-tag tag-inspection">Inspection</span>
+              </div>
+            </div>
+
+            <div class="stage stage-insurance">
+              <div class="stage-header">
+                <span class="stage-name">Insurance claim</span
+                ><span class="stage-count">1</span>
+              </div>
+              <div
+                class="lead-card"
+                onclick="
+                  selectLead(
+                    this,
+                    'Priya Nair',
+                    '(404) 663-1122',
+                    '55 Willow Way, Duluth GA',
+                    'Hail damage',
+                    'No',
+                    'In progress',
+                    'Jacob AI -- SMS',
+                  )
+                "
+              >
+                <div class="lead-name">Priya Nair</div>
+                <div class="lead-detail">Duluth, GA</div>
+                <div class="lead-detail">Adjuster meeting next week</div>
+                <span class="lead-tag tag-insurance">Claim active</span>
+              </div>
+            </div>
+
+            <div class="stage stage-estimate">
+              <div class="stage-header">
+                <span class="stage-name">Estimate sent</span
+                ><span class="stage-count">0</span>
+              </div>
+            </div>
+
+            <div class="stage stage-won">
+              <div class="stage-header">
+                <span class="stage-name">Closed won</span
+                ><span class="stage-count">2</span>
+              </div>
+              <div
+                class="lead-card"
+                onclick="
+                  selectLead(
+                    this,
+                    'Tom & Lisa Grant',
+                    '(770) 441-8823',
+                    '921 Ivy Lane, Kennesaw GA',
+                    'Full replacement',
+                    'No',
+                    'Approved',
+                    'Jacob AI -- SMS',
+                  )
+                "
+              >
+                <div class="lead-name">Tom & Lisa Grant</div>
+                <div class="lead-detail">Kennesaw, GA</div>
+                <div class="lead-detail">Full replacement -- signed</div>
+                <span class="lead-tag tag-won">Won</span>
+              </div>
+              <div
+                class="lead-card"
+                onclick="
+                  selectLead(
+                    this,
+                    'Derek Osei',
+                    '(615) 992-3341',
+                    '204 Spruce Rd, Franklin TN',
+                    'Storm repair',
+                    'No',
+                    'Approved',
+                    'Jacob AI -- Calendar',
+                  )
+                "
+              >
+                <div class="lead-name">Derek Osei</div>
+                <div class="lead-detail">Franklin, TN</div>
+                <div class="lead-detail">Storm repair -- contracted</div>
+                <span class="lead-tag tag-won">Won</span>
+              </div>
+            </div>
+
+            <div class="stage stage-lost">
+              <div class="stage-header">
+                <span class="stage-name">Closed lost</span
+                ><span class="stage-count">0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lead-detail-panel" id="lead-panel">
+          <div class="detail-title" id="panel-name"></div>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <label>Phone</label><span id="panel-phone"></span>
+            </div>
+            <div class="detail-item">
+              <label>Address</label><span id="panel-addr"></span>
+            </div>
+            <div class="detail-item">
+              <label>Issue type</label><span id="panel-issue"></span>
+            </div>
+            <div class="detail-item">
+              <label>Active leak</label><span id="panel-leak"></span>
+            </div>
+            <div class="detail-item">
+              <label>Insurance claim</label><span id="panel-ins"></span>
+            </div>
+            <div class="detail-item">
+              <label>Source</label><span id="panel-source"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="view" id="view-workflows">
+        <div class="wf-view">
+          <div class="wf-card">
+            <div class="wf-title">ERS -- Emergency lead notification</div>
+            <div class="wf-sub">
+              Fires when Jacob tags a contact as human handover after emergency
+              triage
+            </div>
+            <div class="wf-steps">
+              <div class="wf-step">
+                <div class="step-icon icon-trigger">T</div>
+                <div>
+                  <div class="step-name">Trigger -- contact tag added</div>
+                  <div class="step-desc">Tag: human-handover</div>
+                </div>
+              </div>
+              <div class="wf-step">
+                <div class="step-icon icon-email">E</div>
+                <div>
+                  <div class="step-name">Internal email alert</div>
+                  <div class="step-desc">
+                    Sends lead name, phone, address, issue type to ERS team
+                    instantly
+                  </div>
+                </div>
+              </div>
+              <div class="wf-step">
+                <div class="step-icon icon-pipeline">P</div>
+                <div>
+                  <div class="step-name">Create opportunity in pipeline</div>
+                  <div class="step-desc">
+                    Stage: Jacob Qualified -- Emergency Roofing Solutions
+                    pipeline
+                  </div>
+                </div>
+              </div>
+              <div class="wf-step">
+                <div class="step-icon icon-tag">+</div>
+                <div>
+                  <div class="step-name">Tag contact</div>
+                  <div class="step-desc">Tag: ers-emergency-lead</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="wf-card">
+            <div class="wf-title">ERS -- Inspection booking to pipeline</div>
+            <div class="wf-sub">
+              Fires when a lead self-books an inspection via Jacob's calendar
+            </div>
+            <div class="wf-steps">
+              <div class="wf-step">
+                <div class="step-icon icon-calendar">T</div>
+                <div>
+                  <div class="step-name">Trigger -- appointment booked</div>
+                  <div class="step-desc">
+                    Customer booked appointment via Jacob AI calendar
+                  </div>
+                </div>
+              </div>
+              <div class="wf-step">
+                <div class="step-icon icon-pipeline">P</div>
+                <div>
+                  <div class="step-name">Create opportunity in pipeline</div>
+                  <div class="step-desc">
+                    Stage: Inspection Scheduled -- source: Jacob AI Calendar
+                    Booking
+                  </div>
+                </div>
+              </div>
+              <div class="wf-step">
+                <div class="step-icon icon-tag">+</div>
+                <div>
+                  <div class="step-name">Tag contact</div>
+                  <div class="step-desc">Tag: ers-inspection-booked</div>
+                </div>
+              </div>
+              <div class="wf-step">
+                <div class="step-icon icon-email">E</div>
+                <div>
+                  <div class="step-name">Internal email alert</div>
+                  <div class="step-desc">
+                    Sends booking details and appointment time to ERS team
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      function switchView(v, btn) {
+        document
+          .querySelectorAll(".view")
+          .forEach((el) => el.classList.remove("active"));
+        document
+          .querySelectorAll(".view-tab")
+          .forEach((el) => el.classList.remove("active"));
+        document.getElementById("view-" + v).classList.add("active");
+        btn.classList.add("active");
+      }
+      function selectLead(el, name, phone, addr, issue, leak, ins, source) {
+        document
+          .querySelectorAll(".lead-card")
+          .forEach((c) => c.classList.remove("selected"));
+        el.classList.add("selected");
+        document.getElementById("panel-name").textContent = name;
+        document.getElementById("panel-phone").textContent = phone;
+        document.getElementById("panel-addr").textContent = addr;
+        document.getElementById("panel-issue").textContent = issue;
+        document.getElementById("panel-leak").textContent = leak;
+        document.getElementById("panel-ins").textContent = ins;
+        document.getElementById("panel-source").textContent = source;
+        document.getElementById("lead-panel").classList.add("visible");
+      }
+    </script>
+  </body>
+</html>
